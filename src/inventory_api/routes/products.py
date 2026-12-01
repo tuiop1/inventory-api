@@ -18,7 +18,7 @@ def get_products() -> ResponseReturnValue:
     result = list(products.values())
 
     if name:
-        result = [product for product in result if name.lower() == product["name"].lower()]
+        result = [product for product in result if name.lower() in product["name"].lower()]
 
     return result
 
@@ -56,7 +56,7 @@ def create_product() -> ResponseReturnValue:
 
     product = {"id": next_id, "name": name.strip(), "stock": stock}
     products[next_id] = product
-    next_id += 1
+    store.next_id += 1
 
     return product, 201, {"Location": url_for("products.get_product", product_id=product.get("id"))}
 
@@ -89,9 +89,8 @@ def replace_product(product_id: int) -> ResponseReturnValue:
 @products_bp.patch("/<int:product_id>")
 def update_product(product_id: int) -> ResponseReturnValue:
 
-
     store = get_store()
-    
+
     products = store.products
 
     product = products.get(product_id)
@@ -124,7 +123,7 @@ def update_product(product_id: int) -> ResponseReturnValue:
 def delete_product(product_id: int) -> ResponseReturnValue:
 
     store = get_store()
-    
+
     products = store.products
 
     product = products.pop(product_id, None)

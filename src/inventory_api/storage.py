@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass, field
 
 from flask import current_app
@@ -8,7 +7,6 @@ from flask import current_app
 class ProductStore:
     products: dict[int, dict] = field(default_factory=dict)
     next_id = 1
-
 
 
 def get_store() -> ProductStore:

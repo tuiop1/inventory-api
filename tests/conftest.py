@@ -5,10 +5,8 @@ from inventory_api import create_app
 
 @pytest.fixture
 def app():
-    app = create_app()
-    app.config["TESTING"] = True
 
-    return app
+    return create_app({"TESTING": True, "APP_NAME": "Inventory Test", "APP_VERSION": "0.1.0"})
 
 
 @pytest.fixture
