@@ -2,7 +2,7 @@ import pytest
 
 
 @pytest.mark.parametrize("method", ["GET", "PUT", "PATCH", "DELETE"])
-def test_product_not_found(client, method):
+def test_product_not_found(client, db_tables, method):
     response = client.open("/api/v1/products/1", method=method, json={"name": "Hammer", "stock": 2})
 
     assert response.status_code == 404
@@ -21,7 +21,7 @@ def test_product_not_found(client, method):
         pytest.param({"name": "Hammer", "stock": True}, "Invalid stock", id="boolean-stock"),
     ],
 )
-def test_invalid_product_payload(client, method, payload, message):
+def test_invalid_product_payload(client, db_tables, method, payload, message):
     collection = "/api/v1/products"
     created = client.post(collection, json={"name": "Wrench", "stock": 3})
     assert created.status_code == 201
@@ -42,7 +42,7 @@ def test_invalid_product_payload(client, method, payload, message):
         pytest.param({"name": "Hammer"}, "Invalid stock", id="missing-stock"),
     ],
 )
-def test_required_product_fields(client, method, payload, message):
+def test_required_product_fields(client, db_tables, method, payload, message):
     collection = "/api/v1/products"
     created = client.post(collection, json={"name": "Wrench", "stock": 3})
     assert created.status_code == 201

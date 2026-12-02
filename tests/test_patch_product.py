@@ -9,7 +9,7 @@ import pytest
         pytest.param({"name": "Hammer", "stock": 5}, "Hammer", 5, id="both-fields"),
     ],
 )
-def test_patch_product(client, payload, expected_name, expected_stock):
+def test_patch_product(client, db_tables, payload, expected_name, expected_stock):
     created = client.post("/api/v1/products", json={"name": "Wrench", "stock": 3})
     assert created.status_code == 201
     location = created.headers["Location"]

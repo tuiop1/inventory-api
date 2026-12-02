@@ -5,3 +5,11 @@ class Config:
     TESTING = False
 
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024
+
+    SQLALCHEMY_DATABASE_URI = None
+
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+    }

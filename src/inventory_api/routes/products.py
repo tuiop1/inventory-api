@@ -1,7 +1,10 @@
 from flask import Blueprint, request, url_for
 from flask.typing import ResponseReturnValue
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
-from inventory_api.storage import get_store
+from inventory_api.extensions import db
+from inventory_api.models.product import Product
 
 products_bp = Blueprint("products", __name__)
 
@@ -9,66 +12,78 @@ products_bp = Blueprint("products", __name__)
 @products_bp.get("")
 def get_products() -> ResponseReturnValue:
 
-    store = get_store()
-
-    products = store.products
+    stmt = select(Product).order_by(Product.id)
 
     name = request.args.get("name")
 
-    result = list(products.values())
-
     if name:
-        result = [product for product in result if name.lower() in product["name"].lower()]
+        stmt = stmt.where(Product.name.icontains(name, autoescape=True))
+    products = db.session.scalars(stmt).all()
 
-    return result
+    return [serialize_product(product) for product in products]
 
 
 @products_bp.get("/<int:product_id>")
 def get_product(product_id: int) -> ResponseReturnValue:
-    store = get_store()
+    product = db.session.get(Product, product_id)
 
-    products = store.products
-
-    result = products.get(product_id)
-
-    if result is None:
+    if product is None:
         return {"message": "Product not found"}, 404
 
-    return result, 200
+    return serialize_product(product)
 
 
 @products_bp.post("")
 def create_product() -> ResponseReturnValue:
-    store = get_store()
-    next_id = store.next_id
-    products = store.products
-
     data = request.get_json()
+
     if not isinstance(data, dict):
         return {"message": "Expected a JSON object"}, 400
 
     name = data.get("name")
     stock = data.get("stock")
-    if not isinstance(name, str) or not name.strip():
+
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
         return {"message": "Invalid product name"}, 400
-    if type(stock) is not int or stock < 0:
+
+    if type(stock) is not int or not 0 <= stock <= 2_147_483_647:
         return {"message": "Invalid stock"}, 400
 
-    product = {"id": next_id, "name": name.strip(), "stock": stock}
-    products[next_id] = product
-    store.next_id += 1
+    product = Product(
+        name=name.strip(),  # type: ignore
+        stock=stock,  # type: ignore
+    )
 
-    return product, 201, {"Location": url_for("products.get_product", product_id=product.get("id"))}
+    try:
+        db.session.add(product)
+        db.session.flush()
+
+        response = serialize_product(product)
+
+        db.session.commit()
+
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+
+    return (
+        response,
+        201,
+        {
+            "Location": url_for(
+                ".get_product",
+                product_id=response["id"],
+            )
+        },
+    )
 
 
 @products_bp.put("/<int:product_id>")
 def replace_product(product_id: int) -> ResponseReturnValue:
 
-    store = get_store()
+    product = db.session.get(Product, product_id)
 
-    products = store.products
-
-    if product_id not in products:
+    if product is None:
         return {"message": "Product not found"}, 404
 
     data = request.get_json()
@@ -82,18 +97,23 @@ def replace_product(product_id: int) -> ResponseReturnValue:
     if type(stock) is not int or stock < 0:
         return {"message": "Invalid stock"}, 400
 
-    products[product_id] = {"id": product_id, "name": name.strip(), "stock": stock}
-    return "", 204
+    product.name = name.strip()
+
+    product.stock = stock
+
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+
+    return serialize_product(product), 204
 
 
 @products_bp.patch("/<int:product_id>")
 def update_product(product_id: int) -> ResponseReturnValue:
 
-    store = get_store()
-
-    products = store.products
-
-    product = products.get(product_id)
+    product = db.session.get(Product, product_id)
 
     if product is None:
         return {"message": "Product not found"}, 404
@@ -115,20 +135,39 @@ def update_product(product_id: int) -> ResponseReturnValue:
             return {"message": "Invalid stock"}, 400
         changes["stock"] = stock
 
-    product.update(changes)
-    return product, 200
+    for field, value in changes.items():
+        setattr(product, field, value)
+
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+
+    return serialize_product(product), 200
 
 
 @products_bp.delete("/<int:product_id>")
 def delete_product(product_id: int) -> ResponseReturnValue:
 
-    store = get_store()
-
-    products = store.products
-
-    product = products.pop(product_id, None)
+    product = db.session.get(Product, product_id)
 
     if product is None:
         return {"message": "Product not found"}, 404
 
+    try:
+        db.session.delete(product)
+        db.session.commit()
+
+    except SQLAlchemyError:
+        db.session.rollback()
+
     return "", 204
+
+
+def serialize_product(product: Product) -> dict[str, int | str]:
+    return {
+        "id": product.id,
+        "name": product.name,
+        "stock": product.stock,
+    }
