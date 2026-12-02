@@ -1,4 +1,4 @@
-def test_delete_product(client):
+def test_delete_product(client, db_tables):
     created = client.post("/api/v1/products", json={"name": "Wrench", "stock": 3})
     location = created.headers["Location"]
 

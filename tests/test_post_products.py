@@ -1,4 +1,4 @@
-def test_post_products(client):
+def test_post_products(client, db_tables):
     response = client.post("/api/v1/products", json={"name": "Wrench", "stock": 3})
 
     assert response.status_code == 201
