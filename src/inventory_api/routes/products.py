@@ -107,7 +107,7 @@ def replace_product(product_id: int) -> ResponseReturnValue:
         db.session.rollback()
         raise
 
-    return serialize_product(product), 204
+    return "", 204
 
 
 @products_bp.patch("/<int:product_id>")
@@ -161,6 +161,7 @@ def delete_product(product_id: int) -> ResponseReturnValue:
 
     except SQLAlchemyError:
         db.session.rollback()
+        raise
 
     return "", 204
 

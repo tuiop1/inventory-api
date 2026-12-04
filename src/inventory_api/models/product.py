@@ -14,3 +14,5 @@ class Product(db.Model):
     name: Mapped[str] = mapped_column(String(100))
 
     stock: Mapped[int] = mapped_column(default=0)
+
+    description: Mapped[str | None] = mapped_column(String(500))

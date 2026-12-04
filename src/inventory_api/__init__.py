@@ -4,8 +4,7 @@ from inventory_api.config import Config
 from inventory_api.hooks import register_hooks
 from inventory_api.routes.products import products_bp
 from inventory_api.routes.system import system_bp
-from inventory_api.extensions import db
-
+from inventory_api.extensions import db, migrate
 logging.basicConfig(level=logging.INFO)
 
 
@@ -20,6 +19,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         app.config.update(test_config)
 
     db.init_app(app)
+
+    migrate.init_app(app, db)
 
     app.register_blueprint(system_bp)
 
