@@ -18,4 +18,4 @@ class Category(db.Model):
 
     name: Mapped[str] = mapped_column(String(100), unique=True)
 
-    products: Mapped[list[Product]] = relationship(back_populates="category")
+    products: Mapped[list[Product]] = relationship(back_populates="category", passive_deletes=True)

@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import event
 
 from inventory_api import create_app
 from inventory_api.extensions import db
@@ -25,6 +26,11 @@ def client(app):
 @pytest.fixture
 def db_tables(app):
     with app.app_context():
+
+        @event.listens_for(db.engine, "connect")
+        def enable_foreign_keys(connection, _record):
+            connection.execute("PRAGMA foreign_keys=ON")
+
         db.create_all()
 
     yield
