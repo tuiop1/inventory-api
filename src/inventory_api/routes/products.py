@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from inventory_api.extensions import db
+from inventory_api.models.category import Category
 from inventory_api.models.product import Product
 
 products_bp = Blueprint("products", __name__)
@@ -42,6 +43,7 @@ def create_product() -> ResponseReturnValue:
 
     name = data.get("name")
     stock = data.get("stock")
+    category_id = data.get("category_id")
 
     if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
         return {"message": "Invalid product name"}, 400
@@ -49,10 +51,20 @@ def create_product() -> ResponseReturnValue:
     if type(stock) is not int or not 0 <= stock <= 2_147_483_647:
         return {"message": "Invalid stock"}, 400
 
+    category = None
+    if category_id is not None:
+        if type(category_id) is not int or not 1 <= category_id <= 2_147_483_647:
+            return {"message": "Invalid category ID"}, 400
+
+        category = db.session.get(Category, category_id)
+        if category is None:
+            return {"message": "Category not found"}, 404
+
     product = Product(
         name=name.strip(),  # type: ignore
         stock=stock,  # type: ignore
     )
+    product.category = category
 
     try:
         db.session.add(product)
@@ -107,7 +119,7 @@ def replace_product(product_id: int) -> ResponseReturnValue:
         db.session.rollback()
         raise
 
-    return serialize_product(product), 204
+    return "", 204
 
 
 @products_bp.patch("/<int:product_id>")
@@ -161,13 +173,16 @@ def delete_product(product_id: int) -> ResponseReturnValue:
 
     except SQLAlchemyError:
         db.session.rollback()
+        raise
 
     return "", 204
 
 
-def serialize_product(product: Product) -> dict[str, int | str]:
+def serialize_product(product: Product):
     return {
         "id": product.id,
         "name": product.name,
         "stock": product.stock,
+        "description": product.description,
+        "category_id": product.category_id,
     }
