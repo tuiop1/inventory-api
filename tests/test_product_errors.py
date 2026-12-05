@@ -21,17 +21,15 @@ def test_product_not_found(client, db_tables, method):
         pytest.param({"name": "Hammer", "stock": True}, "Invalid stock", id="boolean-stock"),
     ],
 )
-def test_invalid_product_payload(client, db_tables, method, payload, message):
+def test_invalid_product_payload(client, existing_product, method, payload, message):
     collection = "/api/v1/products"
-    created = client.post(collection, json={"name": "Wrench", "stock": 3})
-    assert created.status_code == 201
-    location = collection if method == "POST" else created.headers["Location"]
+    location = collection if method == "POST" else f"{collection}/{existing_product['id']}"
 
     response = client.open(location, method=method, json=payload)
 
     assert response.status_code == 400
     assert response.get_json() == {"message": message}
-    assert client.get(collection).get_json() == [created.get_json()]
+    assert client.get(collection).get_json() == [existing_product]
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT"])
@@ -42,14 +40,37 @@ def test_invalid_product_payload(client, db_tables, method, payload, message):
         pytest.param({"name": "Hammer"}, "Invalid stock", id="missing-stock"),
     ],
 )
-def test_required_product_fields(client, db_tables, method, payload, message):
+def test_required_product_fields(client, existing_product, method, payload, message):
     collection = "/api/v1/products"
-    created = client.post(collection, json={"name": "Wrench", "stock": 3})
-    assert created.status_code == 201
-    location = collection if method == "POST" else created.headers["Location"]
+    location = collection if method == "POST" else f"{collection}/{existing_product['id']}"
 
     response = client.open(location, method=method, json=payload)
 
     assert response.status_code == 400
     assert response.get_json() == {"message": message}
-    assert client.get(collection).get_json() == [created.get_json()]
+    assert client.get(collection).get_json() == [existing_product]
+
+
+@pytest.mark.parametrize(
+    "category_id",
+    [0, -1, 2_147_483_648, "1", True, 1.5],
+    ids=["zero", "negative", "out-of-range", "string", "boolean", "fractional"],
+)
+def test_post_product_rejects_invalid_category_ids(client, db_tables, category_id):
+    response = client.post(
+        "/api/v1/products", json={"name": "Wrench", "stock": 3, "category_id": category_id}
+    )
+
+    assert response.status_code == 400
+    assert response.get_json() == {"message": "Invalid category ID"}
+    assert client.get("/api/v1/products").get_json() == []
+
+
+def test_post_product_rejects_unknown_category(client, db_tables):
+    response = client.post(
+        "/api/v1/products", json={"name": "Wrench", "stock": 3, "category_id": 1}
+    )
+
+    assert response.status_code == 404
+    assert response.get_json() == {"message": "Category not found"}
+    assert client.get("/api/v1/products").get_json() == []

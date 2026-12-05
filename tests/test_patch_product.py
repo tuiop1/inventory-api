@@ -9,11 +9,9 @@ import pytest
         pytest.param({"name": "Hammer", "stock": 5}, "Hammer", 5, id="both-fields"),
     ],
 )
-def test_patch_product(client, db_tables, payload, expected_name, expected_stock):
-    created = client.post("/api/v1/products", json={"name": "Wrench", "stock": 3})
-    assert created.status_code == 201
-    location = created.headers["Location"]
-    expected = {"id": created.get_json()["id"], "name": expected_name, "stock": expected_stock}
+def test_patch_product(client, existing_product, payload, expected_name, expected_stock):
+    location = f"/api/v1/products/{existing_product['id']}"
+    expected = {**existing_product, "name": expected_name, "stock": expected_stock}
 
     response = client.patch(location, json=payload)
 
