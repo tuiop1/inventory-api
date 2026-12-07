@@ -12,7 +12,10 @@ def test_product_update_changes_category(client, existing_product, method, statu
 
     payload = {"category_id": category_id}
     if method == "PUT":
-        payload.update(name=existing_product["name"], stock=existing_product["stock"])
+        payload.update(
+            name=existing_product["name"],
+            description=existing_product["description"],
+        )
 
     location = f"/api/v1/products/{existing_product['id']}"
     response = client.open(location, method=method, json=payload)

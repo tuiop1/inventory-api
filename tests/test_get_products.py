@@ -32,9 +32,7 @@ def test_get_products_filters_before_paginating(client, existing_product):
         ("Hammer", category_id),
         ("Wrench set", None),
     ):
-        created = client.post(
-            url, json={"name": name, "stock": 1, "category_id": assigned_category}
-        )
+        created = client.post(url, json={"name": name, "category_id": assigned_category})
         assert created.status_code == 201
         other_products.append(created.get_json())
 
