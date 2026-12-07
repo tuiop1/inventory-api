@@ -2,17 +2,15 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    ("payload", "expected_name", "expected_stock"),
+    ("payload", "expected_name"),
     [
-        pytest.param({}, "Wrench", 3, id="empty-patch"),
-        pytest.param({"name": " Hammer "}, "Hammer", 3, id="name-only"),
-        pytest.param({"stock": 0}, "Wrench", 0, id="stock-only"),
-        pytest.param({"name": "Hammer", "stock": 5}, "Hammer", 5, id="both-fields"),
+        pytest.param({}, "Wrench", id="empty-patch"),
+        pytest.param({"name": " Hammer "}, "Hammer", id="name-only"),
     ],
 )
-def test_patch_product(client, existing_product, payload, expected_name, expected_stock):
+def test_patch_product(client, existing_product, payload, expected_name):
     location = f"/api/v1/products/{existing_product['id']}"
-    expected = {**existing_product, "name": expected_name, "stock": expected_stock}
+    expected = {**existing_product, "name": expected_name}
 
     response = client.patch(location, json=payload)
 
@@ -35,7 +33,10 @@ def test_update_product_description(
     url = f"/api/v1/products/{existing_product['id']}"
     payload = {"description": description}
     if method == "PUT":
-        payload.update(name=existing_product["name"], stock=existing_product["stock"])
+        payload.update(
+            name=existing_product["name"],
+            category_id=existing_product["category_id"],
+        )
 
     response = client.open(url, method=method, json=payload)
 

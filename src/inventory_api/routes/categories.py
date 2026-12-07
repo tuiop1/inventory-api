@@ -1,11 +1,8 @@
 from flask import Blueprint, request, url_for
 from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import selectinload
 
-from inventory_api.extensions import db
+from inventory_api.dependencies import get_category_service
 from inventory_api.models.category import Category
 from inventory_api.routes import validation_error_response
 from inventory_api.schemas.category import (
@@ -22,15 +19,7 @@ categories_bp = Blueprint("categories", __name__)
 
 @categories_bp.get("/<int:category_id>")
 def get_category(category_id: int) -> ResponseReturnValue:
-
-    stmt = (
-        select(Category).where(Category.id == category_id).options(selectinload(Category.products))
-    )
-
-    category = db.session.scalars(stmt).one_or_none()
-
-    if category is None:
-        return {"message": "Category not found"}, 404
+    category = get_category_service().get_category(category_id)
 
     return CategoryDetailResponse.model_validate(category).model_dump(mode="json")
 
@@ -42,21 +31,7 @@ def get_all_categories() -> ResponseReturnValue:
     except ValidationError as exc:
         return validation_error_response(exc)
 
-    stmt = select(Category).order_by(Category.id)
-
-    if query.id is not None:
-        stmt = stmt.where(Category.id == query.id)
-
-    if query.name:
-        stmt = stmt.where(Category.name.icontains(query.name, autoescape=True))
-
-    page = db.paginate(
-        stmt,
-        page=query.page,
-        per_page=query.per_page,
-        max_per_page=100,
-        error_out=False,
-    )
+    page = get_category_service().list_categories(query)
 
     return PageResponse[CategoryResponse].model_validate(page).model_dump(mode="json")
 
@@ -68,89 +43,44 @@ def create_category() -> ResponseReturnValue:
     except ValidationError as exc:
         return validation_error_response(exc)
 
-    category = Category()
-    category.name = dto.name
-    response = save_category(category)
-    if response is None:
-        return {"message": "Category already exists"}, 409
+    category = get_category_service().create_category(dto)
 
     return (
-        response,
+        serialize_category(category),
         201,
-        {
-            "Location": url_for(
-                ".get_category",
-                category_id=response["id"],
-            )
-        },
+        {"Location": url_for(".get_category", category_id=category.id)},
     )
 
 
 @categories_bp.put("/<int:category_id>")
-@categories_bp.patch("/<int:category_id>")
-def update_category(category_id: int) -> ResponseReturnValue:
-    category = db.session.get(Category, category_id)
-    if category is None:
-        return {"message": "Category not found"}, 404
-
-    schema = CategoryPatch if request.method == "PATCH" else CategoryCreate
+def replace_category(category_id: int) -> ResponseReturnValue:
     try:
-        dto = schema.model_validate(request.get_json())
+        dto = CategoryCreate.model_validate(request.get_json())
     except ValidationError as exc:
         return validation_error_response(exc)
 
-    if dto.name is None:
-        return serialize_category(category), 200
-
-    category.name = dto.name
-    response = save_category(category)
-    if response is None:
-        return {"message": "Category already exists"}, 409
-
-    if request.method == "PUT":
-        return "", 204
-
-    return response, 200
-
-
-@categories_bp.delete("/<int:category_id>")
-def delete_category(category_id: int) -> ResponseReturnValue:
-    category = db.session.get(Category, category_id)
-    if category is None:
-        return {"message": "Category not found"}, 404
-
-    try:
-        db.session.delete(category)
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
+    get_category_service().update_category(category_id, dto)
 
     return "", 204
 
 
-def save_category(category: Category) -> dict[str, int | str] | None:
-    name = category.name
-
+@categories_bp.patch("/<int:category_id>")
+def update_category(category_id: int) -> ResponseReturnValue:
     try:
-        db.session.add(category)
-        db.session.flush()
+        dto = CategoryPatch.model_validate(request.get_json())
+    except ValidationError as exc:
+        return validation_error_response(exc)
 
-        response = serialize_category(category)
-        db.session.commit()
+    category = get_category_service().update_category(category_id, dto)
 
-    except IntegrityError:
-        db.session.rollback()
-        existing_id = db.session.scalar(select(Category.id).where(Category.name == name))
-        if existing_id is not None:
-            return None
-        raise
+    return serialize_category(category), 200
 
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
 
-    return response
+@categories_bp.delete("/<int:category_id>")
+def delete_category(category_id: int) -> ResponseReturnValue:
+    get_category_service().delete_category(category_id)
+
+    return "", 204
 
 
 def serialize_category(category: Category) -> dict[str, int | str]:

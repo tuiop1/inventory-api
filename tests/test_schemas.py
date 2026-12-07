@@ -10,7 +10,7 @@ from inventory_api.schemas.product import ProductCreate, ProductPatch, ProductQu
 
 def test_product_create_trims_strings():
     product = ProductCreate.model_validate(
-        {"name": " Wrench ", "stock": 3, "description": " Adjustable wrench "}
+        {"name": " Wrench ", "description": " Adjustable wrench "}
     )
 
     assert product.name == "Wrench"
@@ -18,10 +18,10 @@ def test_product_create_trims_strings():
     assert product.category_id is None
 
 
-@pytest.mark.parametrize("changes", [{"stock": "3"}, {"unknown": True}])
+@pytest.mark.parametrize("changes", [{"stock": 3}, {"unknown": True}])
 def test_product_create_rejects_invalid_input(changes):
     with pytest.raises(ValidationError) as exc:
-        ProductCreate.model_validate({"name": "Wrench", "stock": 3, **changes})
+        ProductCreate.model_validate({"name": "Wrench", **changes})
 
     assert exc.value.errors()[0]["loc"] == tuple(changes)
 
@@ -34,7 +34,7 @@ def test_product_patch_keeps_explicit_null_and_omits_unsupplied_fields():
 
 @pytest.mark.parametrize(
     ("schema", "field"),
-    [(ProductPatch, "name"), (ProductPatch, "stock"), (CategoryPatch, "name")],
+    [(ProductPatch, "name"), (CategoryPatch, "name")],
 )
 def test_patch_rejects_explicit_null_for_required_fields(schema, field):
     assert schema.model_validate({}).model_dump(exclude_unset=True) == {}

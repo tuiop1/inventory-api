@@ -1,4 +1,4 @@
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import Field, field_validator
 
 from inventory_api.schemas.common import EntityId, Name, PageQuery, RequestSchema, ResponseSchema
 
@@ -35,7 +35,5 @@ class CategoryDetailResponse(CategoryResponse):
 
 
 class CategoryQuery(PageQuery):
-    model_config = ConfigDict(str_strip_whitespace=True)
-
     id: EntityId | None = None
     name: str | None = Field(default=None, max_length=100)

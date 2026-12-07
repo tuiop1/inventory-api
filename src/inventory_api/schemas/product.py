@@ -7,13 +7,11 @@ from inventory_api.schemas.common import (
     PageQuery,
     RequestSchema,
     ResponseSchema,
-    Stock,
 )
 
 
 class ProductCreate(RequestSchema):
     name: Name
-    stock: Stock
     description: Description | None = None
     category_id: EntityId | None = None
 
@@ -24,14 +22,12 @@ class ProductReplace(ProductCreate):
 
 class ProductPatch(RequestSchema):
     name: Name | None = None
-    stock: Stock | None = None
-
     description: Description | None = None
     category_id: EntityId | None = None
 
-    @field_validator("name", "stock")
+    @field_validator("name")
     @classmethod
-    def reject_null(cls, value: str | int | None) -> str | int:
+    def reject_null(cls, value: str | None) -> str:
         if value is None:
             raise ValueError("Field cannot be null")
 

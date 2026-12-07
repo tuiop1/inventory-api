@@ -6,7 +6,6 @@ def test_post_product_with_category(client, category_id):
         "/api/v1/products",
         json={
             "name": " Wrench ",
-            "stock": 3,
             "description": " Adjustable wrench ",
             "category_id": category_id,
         },
@@ -17,7 +16,7 @@ def test_post_product_with_category(client, category_id):
     assert body == {
         "id": body["id"],
         "name": "Wrench",
-        "stock": 3,
+        "stock": 0,
         "description": "Adjustable wrench",
         "category_id": category_id,
     }
@@ -30,7 +29,7 @@ def test_post_product_with_category(client, category_id):
 
 @pytest.mark.parametrize("category", [{}, {"category_id": None}], ids=["omitted", "null"])
 def test_post_product_without_category(client, db_tables, category):
-    response = client.post("/api/v1/products", json={"name": "Wrench", "stock": 3, **category})
+    response = client.post("/api/v1/products", json={"name": "Wrench", **category})
 
     assert response.status_code == 201
     body = response.get_json()
