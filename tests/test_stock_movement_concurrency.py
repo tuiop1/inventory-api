@@ -4,44 +4,23 @@ Each worker thread uses its own Session (and therefore its own connection), so t
 SELECT ... FOR UPDATE row locks genuinely compete. SQLite cannot exercise this.
 """
 
-from collections.abc import Callable, Iterator
-from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Barrier
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import Engine, create_engine, select, text
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
-from testcontainers.community.postgres import PostgresContainer
 
 from inventory_api.exceptions import InsufficientStockError
-from inventory_api.extensions import db
 from inventory_api.models import Product, StockMovement
 from inventory_api.repositories.product import ProductRepository
 from inventory_api.repositories.stock_movement import StockMovementRepository
 from inventory_api.schemas.stock_movement import StockMovementCreate
 from inventory_api.services.inventory import InventoryService
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_tables")]
 
 WORKERS = 10
-
-
-@pytest.fixture(scope="module")
-def engine() -> Iterator[Engine]:
-    with PostgresContainer("postgres:17", driver="psycopg") as postgres:
-        engine = create_engine(postgres.get_connection_url(), pool_size=WORKERS)
-        db.metadata.create_all(engine)
-        yield engine
-        engine.dispose()
-
-
-@pytest.fixture(autouse=True)
-def clean_tables(engine: Engine) -> None:
-    with engine.begin() as connection:
-        connection.execute(
-            text("TRUNCATE stock_movements, products, categories RESTART IDENTITY CASCADE")
-        )
 
 
 def create_product(engine: Engine, stock: int) -> int:
@@ -65,15 +44,6 @@ def register(engine: Engine, barrier: Barrier, product_id: int, operation_id: UU
         return movement.stock_after, created
 
 
-def run_concurrently(tasks: list[Callable[[Barrier], object]]) -> list[Future]:
-    barrier = Barrier(len(tasks), timeout=10)
-
-    with ThreadPoolExecutor(max_workers=len(tasks)) as executor:
-        futures = [executor.submit(task, barrier) for task in tasks]
-
-    return futures
-
-
 def read_state(engine: Engine, product_id: int) -> tuple[int, list[int]]:
     with Session(engine) as session:
         stock = session.scalars(select(Product.stock).where(Product.id == product_id)).one()
@@ -86,7 +56,7 @@ def read_state(engine: Engine, product_id: int) -> tuple[int, list[int]]:
         return stock, list(stock_after)
 
 
-def test_concurrent_movements_are_serialized_without_lost_updates(engine):
+def test_concurrent_movements_are_serialized_without_lost_updates(engine, run_concurrently):
     product_id = create_product(engine, stock=0)
 
     futures = run_concurrently(
@@ -99,7 +69,7 @@ def test_concurrent_movements_are_serialized_without_lost_updates(engine):
     assert stock_after == list(range(1, WORKERS + 1))
 
 
-def test_concurrent_retries_with_same_operation_id_apply_once(engine):
+def test_concurrent_retries_with_same_operation_id_apply_once(engine, run_concurrently):
     product_id = create_product(engine, stock=0)
     operation_id = uuid4()
 
@@ -118,7 +88,7 @@ def test_concurrent_retries_with_same_operation_id_apply_once(engine):
     assert stock_after == [5]
 
 
-def test_concurrent_withdrawals_never_drive_stock_negative(engine):
+def test_concurrent_withdrawals_never_drive_stock_negative(engine, run_concurrently):
     initial_stock = 5
     product_id = create_product(engine, stock=initial_stock)
 

@@ -6,7 +6,7 @@ def test_product_not_found(client, db_tables, method):
     response = client.open("/api/v1/products/1", method=method, json={"name": "Hammer"})
 
     assert response.status_code == 404
-    assert response.get_json() == {"message": "Product not found"}
+    assert response.get_json()["code"] == "product_not_found"
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH"])
@@ -33,7 +33,7 @@ def test_invalid_product_payload(client, existing_product, method, payload, loca
 
     assert response.status_code == 400
     body = response.get_json()
-    assert body["message"] == "Validation failed"
+    assert body["code"] == "validation_error"
     assert [error["loc"] for error in body["errors"]] == [location]
     assert client.get(collection).get_json()["items"] == [existing_product]
 
@@ -47,7 +47,7 @@ def test_product_name_is_required(client, existing_product, method):
 
     assert response.status_code == 400
     body = response.get_json()
-    assert body["message"] == "Validation failed"
+    assert body["code"] == "validation_error"
     assert [(error["loc"], error["type"]) for error in body["errors"]] == [(["name"], "missing")]
     assert client.get(collection).get_json()["items"] == [existing_product]
 
@@ -62,7 +62,7 @@ def test_post_product_rejects_invalid_category_ids(client, db_tables, category_i
 
     assert response.status_code == 400
     body = response.get_json()
-    assert body["message"] == "Validation failed"
+    assert body["code"] == "validation_error"
     assert [error["loc"] for error in body["errors"]] == [["category_id"]]
     assert client.get("/api/v1/products").get_json()["items"] == []
 
@@ -71,7 +71,7 @@ def test_post_product_rejects_unknown_category(client, db_tables):
     response = client.post("/api/v1/products", json={"name": "Wrench", "category_id": 1})
 
     assert response.status_code == 404
-    assert response.get_json() == {"message": "Category not found"}
+    assert response.get_json()["code"] == "category_not_found"
     assert client.get("/api/v1/products").get_json()["items"] == []
 
 
@@ -93,10 +93,10 @@ def test_product_update_rejects_invalid_category(
     assert response.status_code == status
     body = response.get_json()
     if status == 400:
-        assert body["message"] == "Validation failed"
+        assert body["code"] == "validation_error"
         assert [error["loc"] for error in body["errors"]] == [["category_id"]]
     else:
-        assert body == {"message": "Category not found"}
+        assert body["code"] == "category_not_found"
     assert client.get(location).get_json() == existing_product
 
 
@@ -106,7 +106,7 @@ def test_patch_product_rejects_explicit_null_name(client, existing_product):
 
     assert response.status_code == 400
     body = response.get_json()
-    assert body["message"] == "Validation failed"
+    assert body["code"] == "validation_error"
     assert body["errors"] == [
         {"loc": ["name"], "type": "value_error", "msg": "Value error, Field cannot be null"}
     ]

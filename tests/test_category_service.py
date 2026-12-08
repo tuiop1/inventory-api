@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from inventory_api.exceptions import CategoryAlreadyExistsError, CategoryNotFoundError
@@ -30,6 +31,12 @@ def make_category(category_id: int = 1, name: str = "Tools") -> Category:
     category.id = category_id
     category.name = name
     return category
+
+
+def fail_commit(session: MagicMock) -> None:
+    """Make the `with session.begin()` block fail on exit, as a commit-time flush would."""
+    error = IntegrityError("INSERT ...", {}, Exception("unique violation"))
+    session.begin.return_value.__exit__.side_effect = error
 
 
 def test_list_categories_passes_query_to_repository(service, category_repository):
@@ -76,6 +83,29 @@ def test_create_category_duplicate_name_raises_and_does_not_add(service, categor
         service.create_category(CategoryCreate(name="Tools"))
 
     category_repository.add.assert_not_called()
+
+
+def test_create_category_unique_violation_on_commit_raises_already_exists(
+    service, session, category_repository
+):
+    category_repository.find_by_name.return_value = None
+    fail_commit(session)
+
+    with pytest.raises(CategoryAlreadyExistsError) as exc_info:
+        service.create_category(CategoryCreate(name="Tools"))
+
+    assert isinstance(exc_info.value.__cause__, IntegrityError)
+
+
+def test_update_category_unique_violation_on_commit_raises_already_exists(
+    service, session, category_repository
+):
+    category_repository.find_by_id.return_value = make_category()
+    category_repository.find_by_name.return_value = None
+    fail_commit(session)
+
+    with pytest.raises(CategoryAlreadyExistsError):
+        service.update_category(1, CategoryCreate(name="Hardware"))
 
 
 def test_update_category_free_name_renames(service, session, category_repository):

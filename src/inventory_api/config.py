@@ -13,3 +13,9 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
     }
+
+    LOG_LEVEL = "INFO"
+
+    # Serve Swagger UI and the spec under /openapi. Disable in production with
+    # FLASK_OPENAPI_DOCS_ENABLED=false.
+    OPENAPI_DOCS_ENABLED = True

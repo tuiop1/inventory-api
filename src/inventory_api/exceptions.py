@@ -2,28 +2,41 @@ class ApplicationError(Exception):
     pass
 
 
-class ProductNotFoundError(ApplicationError):
+class ResourceNotFoundError(ApplicationError):
+    pass
+
+
+class ConflictError(ApplicationError):
+    pass
+
+
+class ProductNotFoundError(ResourceNotFoundError):
     def __init__(self):
         super().__init__("Product not found")
 
 
-class CategoryNotFoundError(ApplicationError):
+class CategoryNotFoundError(ResourceNotFoundError):
     def __init__(self):
-        super().__init__("Product not found")
+        super().__init__("Category not found")
 
 
-class CategoryAlreadyExistsError(ApplicationError):
+class CategoryAlreadyExistsError(ConflictError):
     def __init__(self):
         super().__init__("Category already exists")
 
 
-class InsufficientStockError(ApplicationError):
+class ProductHasMovementsError(ConflictError):
+    def __init__(self):
+        super().__init__("Product has stock movements and cannot be deleted")
+
+
+class InsufficientStockError(ConflictError):
     pass
 
 
-class StockLimitExceededError(ApplicationError):
+class StockLimitExceededError(ConflictError):
     pass
 
 
-class IdempotencyConflictError(ApplicationError):
+class IdempotencyConflictError(ConflictError):
     pass

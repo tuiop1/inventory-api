@@ -59,7 +59,7 @@ def test_category_query_trims_name():
 
 def test_page_response_reads_items_and_next_page_from_attributes():
     product = SimpleNamespace(id=1, name="Wrench", stock=3, description=None, category_id=None)
-    page = SimpleNamespace(items=[product], page=1, per_page=1, total=2, pages=2, next_num=2)
+    page = SimpleNamespace(items=[product], page=1, per_page=1, total=2, pages=2, next_page=2)
 
     response = PageResponse[ProductResponse].model_validate(page)
 

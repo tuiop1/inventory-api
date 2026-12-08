@@ -1,9 +1,8 @@
-from flask_sqlalchemy.pagination import Pagination
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from inventory_api.extensions import db
 from inventory_api.models.product import Product
+from inventory_api.repositories.pagination import Page, paginate
 
 
 class ProductRepository:
@@ -45,7 +44,7 @@ class ProductRepository:
         category_id: int | None,
         page: int,
         per_page: int,
-    ) -> Pagination:
+    ) -> Page[Product]:
         stmt = select(Product).order_by(Product.id)
 
         if name:
@@ -54,10 +53,4 @@ class ProductRepository:
         if category_id is not None:
             stmt = stmt.where(Product.category_id == category_id)
 
-        return db.paginate(
-            stmt,
-            page=page,
-            per_page=per_page,
-            max_per_page=100,
-            error_out=False,
-        )
+        return paginate(self.session, stmt, page=page, per_page=per_page)

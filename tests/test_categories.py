@@ -37,7 +37,7 @@ def test_post_duplicate_category(client, category_id):
     response = client.post(CATEGORIES_URL, json={"name": " Tools "})
 
     assert response.status_code == 409
-    assert response.get_json() == {"message": "Category already exists"}
+    assert response.get_json()["code"] == "category_already_exists"
     assert client.get(CATEGORIES_URL).get_json()["items"] == [{"id": category_id, "name": "Tools"}]
 
 
@@ -57,7 +57,7 @@ def test_post_category_rejects_invalid_payload(client, db_tables, payload, locat
 
     assert response.status_code == 400
     body = response.get_json()
-    assert body["message"] == "Validation failed"
+    assert body["code"] == "validation_error"
     assert [error["loc"] for error in body["errors"]] == [location]
     assert client.get(CATEGORIES_URL).get_json()["items"] == []
 
@@ -78,7 +78,7 @@ def test_get_missing_category(client, db_tables):
     response = client.get(f"{CATEGORIES_URL}/1")
 
     assert response.status_code == 404
-    assert response.get_json() == {"message": "Category not found"}
+    assert response.get_json()["code"] == "category_not_found"
 
 
 def test_get_categories_paginated(client, categories):
@@ -155,7 +155,7 @@ def test_get_categories_rejects_invalid_query(client, db_tables, query, location
 
     assert response.status_code == 400
     body = response.get_json()
-    assert body["message"] == "Validation failed"
+    assert body["code"] == "validation_error"
     assert [error["loc"] for error in body["errors"]] == [location]
 
 
@@ -186,7 +186,7 @@ def test_update_category_rejects_duplicate_name(client, categories, method):
     response = client.open(url, method=method, json={"name": categories[1]["name"]})
 
     assert response.status_code == 409
-    assert response.get_json() == {"message": "Category already exists"}
+    assert response.get_json()["code"] == "category_already_exists"
     assert client.get(url).get_json() == {**categories[0], "products": []}
 
 
@@ -205,7 +205,7 @@ def test_update_category_rejects_invalid_payload(client, category_id, method, pa
 
     assert response.status_code == 400
     body = response.get_json()
-    assert body["message"] == "Validation failed"
+    assert body["code"] == "validation_error"
     assert [error["loc"] for error in body["errors"]] == [location]
 
 
@@ -221,7 +221,7 @@ def test_category_write_returns_404_for_missing_category(client, db_tables, meth
     response = client.open(f"{CATEGORIES_URL}/1", method=method, json={"name": "Tools"})
 
     assert response.status_code == 404
-    assert response.get_json() == {"message": "Category not found"}
+    assert response.get_json()["code"] == "category_not_found"
 
 
 def test_delete_category_keeps_products(client, existing_product):

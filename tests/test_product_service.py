@@ -1,9 +1,14 @@
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from inventory_api.exceptions import CategoryNotFoundError, ProductNotFoundError
+from inventory_api.exceptions import (
+    CategoryNotFoundError,
+    ProductHasMovementsError,
+    ProductNotFoundError,
+)
 from inventory_api.models import Category, Product
 from inventory_api.repositories.category import CategoryRepository
 from inventory_api.repositories.product import ProductRepository
@@ -195,6 +200,18 @@ def test_delete_product_deletes_in_transaction(service, session, product_reposit
 
     session.begin.assert_called_once()
     product_repository.delete.assert_called_once_with(product)
+
+
+def test_delete_product_with_movements_raises_has_movements(service, session, product_repository):
+    product_repository.find_by_id.return_value = make_product()
+    # The FK violation surfaces when the `with session.begin()` block commits on exit.
+    error = IntegrityError("DELETE ...", {}, Exception("foreign key violation"))
+    session.begin.return_value.__exit__.side_effect = error
+
+    with pytest.raises(ProductHasMovementsError) as exc_info:
+        service.delete_product(1)
+
+    assert exc_info.value.__cause__ is error
 
 
 def test_delete_product_missing_raises_and_does_not_delete(service, product_repository):
