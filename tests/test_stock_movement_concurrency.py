@@ -25,7 +25,9 @@ WORKERS = 10
 
 def create_product(engine: Engine, stock: int) -> int:
     with Session(engine) as session, session.begin():
-        product = Product(name="Widget", stock=stock)
+        product = Product()
+        product.name = "Widget"
+        product.stock = stock
         session.add(product)
         session.flush()
         return product.id
