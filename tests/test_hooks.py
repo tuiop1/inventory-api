@@ -38,6 +38,9 @@ def test_request_log_uses_response_request_id(app, client, caplog):
         response = client.get("/health")
 
     request_id = response.headers["X-Request-ID"]
-    assert any(
-        message.startswith(f"{request_id} GET /health status=200 ") for message in caplog.messages
-    )
+    [record] = [r for r in caplog.records if r.getMessage() == "request_completed"]
+    # The fields arrive as LogRecord attributes via `extra=`, which the JSON formatter emits.
+    assert record.__dict__["request_id"] == request_id
+    assert record.__dict__["method"] == "GET"
+    assert record.__dict__["route"] == "/health"
+    assert record.__dict__["status_code"] == 200

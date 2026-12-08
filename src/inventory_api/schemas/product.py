@@ -1,4 +1,4 @@
-from pydantic import Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from inventory_api.schemas.common import (
     Description,
@@ -40,6 +40,10 @@ class ProductResponse(ResponseSchema):
     stock: int
     description: str | None
     category_id: int | None
+
+
+class ProductPath(BaseModel):
+    product_id: EntityId
 
 
 class ProductQuery(PageQuery):

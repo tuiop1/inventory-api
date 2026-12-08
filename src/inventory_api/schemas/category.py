@@ -1,4 +1,4 @@
-from pydantic import Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from inventory_api.schemas.common import EntityId, Name, PageQuery, RequestSchema, ResponseSchema
 
@@ -32,6 +32,10 @@ class ProductSummary(ResponseSchema):
 
 class CategoryDetailResponse(CategoryResponse):
     products: list[ProductSummary]
+
+
+class CategoryPath(BaseModel):
+    category_id: EntityId
 
 
 class CategoryQuery(PageQuery):

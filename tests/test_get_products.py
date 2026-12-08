@@ -86,5 +86,5 @@ def test_get_products_rejects_invalid_query(client, db_tables, query, location):
 
     assert response.status_code == 400
     body = response.get_json()
-    assert body["message"] == "Validation failed"
+    assert body["code"] == "validation_error"
     assert [error["loc"] for error in body["errors"]] == [location]

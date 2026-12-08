@@ -1,9 +1,14 @@
-from flask_sqlalchemy.pagination import Pagination
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from inventory_api.exceptions import CategoryNotFoundError, ProductNotFoundError
+from inventory_api.exceptions import (
+    CategoryNotFoundError,
+    ProductHasMovementsError,
+    ProductNotFoundError,
+)
 from inventory_api.models.product import Product
 from inventory_api.repositories.category import CategoryRepository
+from inventory_api.repositories.pagination import Page
 from inventory_api.repositories.product import ProductRepository
 from inventory_api.schemas.product import ProductCreate, ProductPatch, ProductQuery
 
@@ -19,7 +24,7 @@ class ProductService:
         self.product_repository = product_repository
         self.category_repository = category_repository
 
-    def list_products(self, query: ProductQuery) -> Pagination:
+    def list_products(self, query: ProductQuery) -> Page[Product]:
         return self.product_repository.find_page(
             name=query.name,
             category_id=query.category_id,
@@ -62,10 +67,15 @@ class ProductService:
         return product
 
     def delete_product(self, product_id: int) -> None:
-        with self.session.begin():
-            product = self.get_product(product_id)
+        try:
+            with self.session.begin():
+                product = self.get_product(product_id)
 
-            self.product_repository.delete(product)
+                self.product_repository.delete(product)
+        # stock_movements.product_id is ON DELETE RESTRICT, the only constraint a product
+        # DELETE can violate. The DB check also covers a movement inserted concurrently.
+        except IntegrityError as exc:
+            raise ProductHasMovementsError() from exc
 
     def _apply_product_changes(self, product: Product, dto: ProductCreate | ProductPatch) -> None:
         changes = dto.model_dump(exclude_unset=isinstance(dto, ProductPatch))
